@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geometrické Dobrodružství</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --secondary: #2ecc71;
+            --danger: #e74c3c;
+            --warning: #f1c40f;
+            --background: #eef2f7;
+            --dark: #2c3e50;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: var(--background);
+            color: var(--dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            width: 100%;
+            max-width: 800px;
+            overflow: hidden;
+            border: 4px solid var(--primary);
+        }
+
+        /* HUD - Horní lišta */
+        .hud {
+            background: var(--primary);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        .hearts {
+            color: var(--danger);
+            font-size: 1.4rem;
+        }
+
+        /* Obrazovky */
+        .screen {
+            padding: 30px;
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        h1 {
+            color: var(--primary);
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+            color: var(--dark);
+        }
+
+        p {
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        /* Tlačítka */
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 0 #357abd;
+            display: inline-block;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #357abd;
+        }
+
+        .btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 0px 0 #357abd;
+        }
+
+        .btn-success {
+            background: var(--secondary);
+            box-shadow: 0 4px 0 #27ae60;
+        }
+        .btn-success:hover { box-shadow: 0 6px 0 #27ae60; }
+
+        /* Mapa úrovní */
+        .map-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .level-card {
+            background: #f8f9fa;
+            border: 3px solid #bdc3c7;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .level-card.active {
+            border-color: var(--warning);
+            background: #fff9db;
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(241, 196, 15, 0.3);
+        }
+
+        .level-card.locked {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .level-card .icon {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        /* Herní plocha úkolu */
+        .quiz-container {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 5px solid var(--primary);
+        }
+
+        .canvas-container {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0;
+        }
+
+        svg {
+            background: white;
+            border: 2px dashed #bdc3c7;
+            border-radius: 10px;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .option-btn {
+            background: white;
+            border: 2px solid #ced4da;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+            font-weight: 500;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            background: #eef2f7;
+        }
+
+        /* Animace zpětné vazby */
+        .correct-anim {
+            animation: greeFlash 0.5s ease;
+            background: #d4edda !important;
+            border-color: var(--secondary) !important;
+        }
+
+        .wrong-anim {
+            animation: shake 0.5s ease;
+            background: #f8d7da !important;
+            border-color: var(--danger) !important;
+        }
+
+        @keyframes greeFlash {
+            0% { background: white; }
+            50% { background: #2ecc71; color: white; }
+            100% { background: #d4edda; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+
+        .feedback-text {
+            font-weight: bold;
+            margin-top: 15px;
+            text-align: center;
+            min-height: 24px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="hud">
+        <span id="hud-level">Úroveň: Úvod</span>
+        <span id="hud-score">Skóre: 0</span>
+        <span id="hud-lives" class="hearts">❤️❤️❤️</span>
+    </div>
+
+    <div id="screen-intro" class="screen active">
+        <h1>📐 Geometrické Dobrodružství</h1>
+        <p>Vítej, mladý veliteli stavitelů! Království Planimetrie je v troskách po útoku zlého čaroděje Matracia. Tvé znalosti geometrie v rovině jsou jedinou zbraní, která může království obnovit.</p>
+        <p>Procházej jednotlivé oblasti, řeš geometrické hádanky, získávej body a zachraň zemi!</p>
+        <div style="text-align: center; margin-top: 30px;">
+            <button class="btn" onclick="showScreen('screen-map')">Vstoupit do království</button>
+        </div>
+    </div>
+
+    <div id="screen-map" class="screen">
+        <h2>🗺️ Mapa Království</h2>
+        <p>Vyber si dostupnou oblast a vyřeš její záhadu:</p>
+        
+        <div class="map-grid">
+            <div class="level-card active" onclick="startLevel(0)">
+                <div class="icon">🔺</div>
+                <h3>1. Země Trojúhelníků</h3>
+                <small>Pythagoras v akci</small>
+            </div>
+            <div class="level-card locked" id="card-lvl-1" onclick="startLevel(1)">
+                <div class="icon">⭕</div>
+                <h3>2. Kruhový Háj</h3>
+                <small>Thaletova věta</small>
+            </div>
+            <div class="level-card locked" id="card-lvl-2" onclick="startLevel(2)">
+                <div class="icon">🏰</div>
+                <h3>3. Úhel Věže</h3>
+                <small>Goniometrie</small>
+            </div>
+        </div>
+        <button class="btn" onclick="showScreen('screen-intro')">ZPĚT</button>
+    </div>
+
+    <div id="screen-game" class="screen">
+        <h2 id="game-title">Název úrovně</h2>
+        <p id="game-story">Příběh úrovně...</p>
+
+        <div class="quiz-container">
+            <b id="game-question">Otázka?</b>
+            
+            <div class="canvas-container">
+                <svg id="geo-svg" width="300" height="200" viewBox="0 0 300 200"></svg>
+            </div>
+
+            <div class="options-grid" id="options-box">
+                </div>
+            <div id="feedback" class="feedback-text"></div>
+        </div>
+
+        <button class="btn" id="btn-back-map" onclick="showScreen('screen-map')">Mapa</button>
+        <button class="btn btn-success" id="btn-next" style="display:none;" onclick="nextAction()">Pokračovat</button>
+    </div>
+
+    <div id="screen-end" class="screen">
+        <h1 id="end-title">Konec hry!</h1>
+        <p id="end-msg">Jak jsi dopadl?</p>
+        <h2 id="end-score" style="text-align: center; color: var(--secondary);">Konečné skóre: 0</h2>
+        <div style="text-align: center; margin-top: 30px;">
+            <button class="btn" onclick="resetGame()">Hrát znovu</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Data herních úrovní
+    const levels = [
+        {
+            title: "1. Země Trojúhelníků (Pythagorova věta)",
+            story: "Zlý čaroděj zničil podpěrný trám hradní brány. Musíš vyrobit nový. Znáš délky dvou stěn brány (základna b = 4m, výška a = 3m). Jak dlouhý musí být šikmý trám (přepona c)?",
+            question: "Vypočítej délku přepony c v pravoúhlém trojúhelníku:",
+            options: ["c = 5 metrů", "c = 7 metrů", "c = 6 metrů", "c = 25 metrů"],
+            correct: 0,
+            draw: () => {
+                return `<polygon points="50,150 200,150 50,50" fill="none" stroke="#2c3e50" stroke-width="3"/>
+                        <rect x="50" y="140" width="10" height="10" fill="none" stroke="#2c3e50" />
+                        <text x="35" y="105" font-weight="bold">a = 3</text>
+                        <text x="115" y="170" font-weight="bold">b = 4</text>
+                        <text x="130" y="90" font-weight="bold" fill="#e74c3c">c = ?</text>`;
+            }
+        },
+        {
+            title: "2. Kruhový Háj (Thaletova věta)",
+            story: "Stojíš u magického kruhového jezera. Průměr jezera tvoří úsečka AB. Na břehu jezera leží bod C. Starý poustevník tě nepustí dál, dokud mu neřekneš, jaký úhel svírají spojnice AC a BC.",
+            question: "Jakou velikost má úhel ACB, pokud úsečka AB je průměrem kružnice?",
+            options: ["Vždy 45°", "Záleží na pozici bodu C", "Vždy 90°", "Vždy 60°"],
+            correct: 2,
+            draw: () => {
+                return `<circle cx="150" cy="100" r="70" fill="none" stroke="#2c3e50" stroke-width="3"/>
+                        <line x1="80" y1="100" x2="220" y2="100" stroke="#2c3e50" stroke-width="2" stroke-dasharray="4"/>
+                        <polygon points="80,100 150,30 220,100" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                        <text x="65" y="105" font-weight="bold">A</text>
+                        <text x="225" y="105" font-weight="bold">B</text>
+                        <text x="145" y="23" font-weight="bold">C</text>
+                        <text x="142" y="50" font-weight="bold" fill="#e74c3c">?</text>`;
+            }
+        },
+        {
+            title: "3. Úhel Věže (Goniometrické funkce)",
+            story: "Královská strážní věž je vysoká 10 metrů. Nepřátelský katapult stojí ve vzdálenosti 10 metrů od paty věže. Pod jakým úhlem (alfa) musí obránci zamířit luk, aby zasáhli katapult?",
+            question: "Pokud je protilehlá odvěsna 10m a přilehlá odvěsna 10m, čemu se rovná úhel α (platí tg(α) = 1)?",
+            options: ["α = 30°", "α = 45°", "α = 60°", "α = 90°"],
+            correct: 1,
+            draw: () => {
+                return `<polygon points="70,160 220,160 70,60" fill="none" stroke="#2c3e50" stroke-width="3"/>
+                        <text x="30" y="115" font-weight="bold">10 m</text>
+                        <text x="135" y="180" font-weight="bold">10 m</text>
+                        <path d="M 190,160 A 30,30 0 0 1 220,160" fill="none" stroke="#e74c3c" stroke-width="3"/>
+                        <text x="180" y="150" font-weight="bold" fill="#e74c3c">α</text>`;
+            }
+        }
+    ];
+
+    // Stav hry
+    let score = 0;
+    let lives = 3;
+    let currentLevelIndex = 0;
+    let maxUnlockedLevel = 0;
+
+    // Přepínání obrazovek
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        
+        // Bezpečné aktualizace HUD textu podle zobrazené obrazovky
+        const hudLevel = document.getElementById('hud-level');
+        if (hudLevel) {
+            if(screenId === 'screen-map') {
+                hudLevel.innerText = "Mapa Království";
+                updateMapDisplay();
+            } else if (screenId === 'screen-intro') {
+                hudLevel.innerText = "Úvod";
+            }
+        }
+    }
+
+    // Aktualizace grafiky mapy (odemykání levelů)
+    function updateMapDisplay() {
+        for(let i = 1; i < levels.length; i++) {
+            const card = document.getElementById(`card-lvl-${i}`);
+            if (card) {
+                if(i <= maxUnlockedLevel) {
+                    card.classList.remove('locked');
+                    card.classList.add('active');
+                } else {
+                    card.classList.add('locked');
+                    card.classList.remove('active');
+                }
+            }
+        }
+    }
+
+    // Spuštění konkrétní úrovně
+    function startLevel(index) {
+        if(index > maxUnlockedLevel) return; // Zámek levelu
+        
+        currentLevelIndex = index;
+        const lvl = levels[index];
+
+        document.getElementById('hud-level').innerText = `Úroveň ${index + 1}/${levels.length}`;
+        document.getElementById('game-title').innerText = lvl.title;
+        document.getElementById('game-story').innerText = lvl.story;
+        document.getElementById('game-question').innerText = lvl.question;
+        
+        // Vykreslení SVG geometrie
+        document.getElementById('geo-svg').innerHTML = lvl.draw();
+
+        // Vygenerování tlačítek s odpověďmi
+        const optionsBox = document.getElementById('options-box');
+        optionsBox.innerHTML = '';
+        document.getElementById('feedback').innerText = '';
+        document.getElementById('btn-next').style.display = 'none';
+
+        lvl.options.forEach((option, i) => {
+            const button = document.createElement('button');
+            button.className = 'option-btn';
+            button.innerText = option;
+            button.onclick = () => checkAnswer(i, button);
+            optionsBox.appendChild(button);
+        });
+
+        showScreen('screen-game');
+    }
+
+    // Kontrola odpovědi
+    function checkAnswer(selectedIndex, clickedButton) {
+        const lvl = levels[currentLevelIndex];
+        const buttons = document.querySelectorAll('.option-btn');
+        
+        // Deaktivace všech tlačítek po kliknutí
+        buttons.forEach(b => b.disabled = true);
+
+        if(selectedIndex === lvl.correct) {
+            // Správně!
+            clickedButton.classList.add('correct-anim');
+            document.getElementById('feedback').innerHTML = "<span style='color:var(--secondary);'>🎉 Správně! Království ti děkuje! (+500 bodů)</span>";
+            score += 500;
+            document.getElementById('hud-score').innerText = `Skóre: ${score}`;
+            
+            // Odemčení dalšího levelu
+            if(currentLevelIndex === maxUnlockedLevel && maxUnlockedLevel < levels.length - 1) {
+                maxUnlockedLevel++;
+            }
+        } else {
+            // Špatně
+            clickedButton.classList.add('wrong-anim');
+            // Zvýraznění správné odpovědi
+            buttons[lvl.correct].style.borderColor = "var(--secondary)";
+            buttons[lvl.correct].style.background = "#e2fbe8";
+            
+            document.getElementById('feedback').innerHTML = "<span style='color:var(--danger);'>❌ Chyba! Pozor na výpočty. (-1 život)</span>";
+            lives--;
+            updateLivesDisplay();
+        }
+
+        // Zobrazení tlačítka pokračovat
+        document.getElementById('btn-next').style.display = 'inline-block';
+    }
+
+    // Aktualizace srdíček
+    function updateLivesDisplay() {
+        let heartsStr = "";
+        for(let i=0; i<3; i++) {
+            heartsStr += (i < lives) ? "❤️" : "🖤";
+        }
+        document.getElementById('hud-lives').innerText = heartsStr;
+
+        if(lives <= 0) {
+            setTimeout(() => gameOver(false), 800);
+        }
+    }
+
+    // Akce tlačítka "Pokračovat"
+    function nextAction() {
+        if(currentLevelIndex < levels.length - 1 && lives > 0) {
+            // Jdeme na mapu, kde je odemčen další level
+            showScreen('screen-map');
+        } else if(lives > 0) {
+            // Hráč dokončil poslední level a žije -> VÍTĚZSTVÍ
+            gameOver(true);
+        } else {
+            gameOver(false);
+        }
+    }
+
+    // Konec hry (Výhra / Prohra)
+    function gameOver(isVictory) {
+        showScreen('screen-end');
+        document.getElementById('hud-level').innerText = "Konec hry";
+        document.getElementById('end-score').innerText = `Konečné skóre: ${score} bodů`;
+
+        if(isVictory) {
+            document.getElementById('end-title').innerText = "👑 Zachránce Planimetrie!";
+            document.getElementById('end-msg').innerText = "Dokázal jsi to! Všechny geometrické hádanky byly vyřešeny a čaroděj Matracius byl vyhnán. Tvé jméno bude navždy zapsáno v dějinách geometrie.";
+        } else {
+            document.getElementById('end-title').innerText = "💀 Hra skončila...";
+            document.getElementById('end-msg').innerText = "Došly ti všechny životy. Čarodějova kouzla byla silnější. Nevzdávej to, načerpej znalosti o úhlech a trojúhelnících a zkus to znovu!";
+        }
+    }
+
+    // Reset hry
+    function resetGame() {
+        score = 0;
+        lives = 3;
+        currentLevelIndex = 0;
+        maxUnlockedLevel = 0;
+        document.getElementById('hud-score').innerText = `Skóre: ${score}`;
+        updateLivesDisplay();
+        showScreen('screen-intro');
+    }
+</script>
+
+</body>
+</html>
